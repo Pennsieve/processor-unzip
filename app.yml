@@ -13,3 +13,8 @@ runtime:
   memory: 16384
   computeTypes:
     - standard
+parameters:
+  - name: VOXEL_SIZE_UM
+    type: string
+    description: Voxel size in micrometers for zips that hold a bare Zarr array with no metadata (one number, or z,y,x). Ignored for OME-Zarr zips, which carry their own
+    defaultValue: ""

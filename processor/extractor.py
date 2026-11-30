@@ -1,6 +1,8 @@
 import logging
 import os
 
+from processor.bare_array import wrap_bare_array
+from processor.pennsieve_metadata import write_pennsieve_block
 from processor.utils import collect_files, extract_archive, get_archive_type
 from processor.zarr_converter import flatten_zarr_store, process_zarr_conversions
 
@@ -10,16 +12,19 @@ log = logging.getLogger(__name__)
 class ArchiveExtractor:
     """Extracts archive files into the output directory."""
 
-    def __init__(self, input_dir: str, output_dir: str):
+    def __init__(self, input_dir: str, output_dir: str, voxel_size_um: str | None = None):
         """
         Initialize the extractor.
 
         Args:
             input_dir: Directory containing the input archive file
             output_dir: Directory for extracted output
+            voxel_size_um: Voxel size for a bare Zarr array, which has none of its own
+                (VOXEL_SIZE_UM: one number or z,y,x); ignored for OME-Zarr stores
         """
         self.input_dir = input_dir
         self.output_dir = output_dir
+        self.voxel_size_um = voxel_size_um
 
     def find_input_file(self) -> str:
         """
@@ -83,6 +88,16 @@ class ArchiveExtractor:
         archive_path = self.find_input_file()
         self.extract(archive_path)
 
+        # A bare array (no group) becomes an OME-Zarr group with a pyramid first, so the
+        # steps below treat it like any other v2 store.
+        name = os.path.basename(archive_path)
+        for ext in (".zarr.zip", ".zip", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz", ".tar"):
+            if name.lower().endswith(ext):
+                name = name[: -len(ext)]
+                break
+        if wrap_bare_array(self.output_dir, self.voxel_size_um, name):
+            log.info("Wrapped a bare Zarr array as an OME-Zarr store")
+
         flattened = flatten_zarr_store(self.output_dir)
         if flattened:
             log.info(f"Flattened zarr store from {flattened} to {self.output_dir}")
@@ -90,6 +105,13 @@ class ArchiveExtractor:
         converted = process_zarr_conversions(self.output_dir)
         if converted:
             log.info(f"Converted {len(converted)} zarr v2 store(s) to v3")
+
+        # Converter, source file and (when the archive has OME-XML) acquisition details
+        # for the viewer's side panel, as the other converters write them
+        try:
+            write_pennsieve_block(self.output_dir, os.path.basename(archive_path), name)
+        except Exception as e:  # metadata must never fail the run
+            log.warning(f"Could not write pennsieve metadata: {e}")
 
         files = self.collect_extracted_files()
 

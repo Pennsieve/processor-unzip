@@ -18,7 +18,7 @@ def main():
     if not config.OUTPUT_DIR:
         raise ValueError("OUTPUT_DIR environment variable is required")
 
-    extractor = ArchiveExtractor(config.INPUT_DIR, config.OUTPUT_DIR)
+    extractor = ArchiveExtractor(config.INPUT_DIR, config.OUTPUT_DIR, config.VOXEL_SIZE_UM)
     output_dir, files = extractor.process()
 
     log.info(f"Extracted {len(files)} files into {output_dir}")
