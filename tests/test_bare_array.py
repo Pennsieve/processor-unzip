@@ -78,6 +78,10 @@ def test_bare_array_at_root_becomes_ome_zarr_with_pyramid(tmp_path):
 
     # The usual omero step ran on the small level
     assert "omero" in root["attributes"]
+    # Where the voxel size came from is recorded for the viewer
+    assert root["attributes"]["pennsieve"]["source"] == {
+        "file_name": "SC001-SCL2-Segmentation.zarr.zip",
+        "voxel_size_um": {"value": [11.4, 11.4, 11.4], "from": "VOXEL_SIZE_UM run setting"}}
     assert not os.path.exists(out / ".level0-tmp")
 
 

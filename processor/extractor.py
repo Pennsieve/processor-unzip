@@ -2,6 +2,7 @@ import logging
 import os
 
 from processor.bare_array import wrap_bare_array
+from processor.pennsieve_metadata import write_pennsieve_block
 from processor.utils import collect_files, extract_archive, get_archive_type
 from processor.zarr_converter import flatten_zarr_store, process_zarr_conversions
 
@@ -104,6 +105,13 @@ class ArchiveExtractor:
         converted = process_zarr_conversions(self.output_dir)
         if converted:
             log.info(f"Converted {len(converted)} zarr v2 store(s) to v3")
+
+        # Converter, source file and (when the archive has OME-XML) acquisition details
+        # for the viewer's side panel, as the other converters write them
+        try:
+            write_pennsieve_block(self.output_dir, os.path.basename(archive_path), name)
+        except Exception as e:  # metadata must never fail the run
+            log.warning(f"Could not write pennsieve metadata: {e}")
 
         files = self.collect_extracted_files()
 
